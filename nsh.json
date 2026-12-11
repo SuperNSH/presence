@@ -1,0 +1,6 @@
+{
+  "nsh": ">=0.9.0",
+  "exports": {
+    "nsh-presence": "tsx/index.ts"
+  }
+}

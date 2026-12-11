@@ -1,0 +1,26 @@
+[package]
+name = "nsh-presence"
+description = "Keeps a Native Shell child on screen until its exit animation has ended, from Rust and TSX."
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/SuperNSH/presence"
+authors = ["hmziqrs"]
+readme = "README.md"
+keywords = ["nshm", "nsh", "presence", "animation", "transition"]
+include = ["/Cargo.toml", "/LICENSE", "/README.md", "/nsh.json", "/src/**", "/tsx/**"]
+
+[lib]
+name = "nsh_presence"
+path = "src/lib.rs"
+
+[workspace]
+exclude = ["examples"]
+resolver = "3"
+
+[dependencies]
+nsh-core = "0.9.0"
+
+[dev-dependencies]
+nsh-engine = { version = "0.9.0", default-features = false }
+nsh-testing = { version = "0.9.0", default-features = false }
