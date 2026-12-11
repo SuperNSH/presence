@@ -116,7 +116,7 @@ pub fn Presence(props: PresenceProps, cx: Scope<PresenceEvent>) -> impl IntoElem
     when(mounted, move || {
         view()
             .element_ref(&wrapper)
-            .inline_style(look)
+            .state_inline_style(look)
             .child(children)
     })
 }
