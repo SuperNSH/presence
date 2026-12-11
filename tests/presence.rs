@@ -6,24 +6,15 @@ use nsh_engine::{Clock, EngineConfig, Root};
 use nsh_presence::presence;
 use nsh_testing::{Headless, WAIT};
 
+const HIDE_AT: Duration = Duration::from_millis(1000);
+const SHOW_AGAIN_AT: Duration = Duration::from_millis(1100);
+const DROP_AT: Duration = Duration::from_millis(1100);
+
 static WAITING_EXITS: AtomicUsize = AtomicUsize::new(0);
 static AGAIN_EXITS: AtomicUsize = AtomicUsize::new(0);
 static AGAIN_MOUNTS: AtomicUsize = AtomicUsize::new(0);
 static INSTANT_EXITS: AtomicUsize = AtomicUsize::new(0);
 static DISPOSED_EXITS: AtomicUsize = AtomicUsize::new(0);
-
-fn button(
-    id: &'static str,
-    label: &'static str,
-    on_press: impl Fn() + 'static,
-) -> impl IntoElement {
-    view()
-        .test_id(id)
-        .role(AccessibilityRole::Button)
-        .label(label)
-        .on_press(on_press)
-        .child(text(label))
-}
 
 fn panel(
     show: Signal<bool>,
@@ -45,31 +36,26 @@ fn panel(
     }
 }
 
-fn screen(
-    show: Signal<bool>,
-    exits: &'static AtomicUsize,
-    fading: bool,
-    child: impl IntoElement,
-) -> impl IntoElement {
-    view()
-        .child(button("hide", "Hide", move || show.set(false)))
-        .child(button("show", "Show", move || show.set(true)))
-        .child(panel(show, exits, fading, child))
-}
-
 #[component]
 pub fn Waiting() -> impl IntoElement {
-    screen(signal(true), &WAITING_EXITS, true, text("card"))
+    let show = signal(true);
+    set_timeout(HIDE_AT, move || show.set(false));
+    panel(show, &WAITING_EXITS, true, text("card"))
 }
 
 #[component]
 pub fn Instant() -> impl IntoElement {
-    screen(signal(true), &INSTANT_EXITS, false, text("card"))
+    let show = signal(true);
+    set_timeout(HIDE_AT, move || show.set(false));
+    panel(show, &INSTANT_EXITS, false, text("card"))
 }
 
 #[component]
 pub fn Again() -> impl IntoElement {
-    screen(signal(true), &AGAIN_EXITS, true, tally())
+    let show = signal(true);
+    set_timeout(HIDE_AT, move || show.set(false));
+    set_timeout(SHOW_AGAIN_AT, move || show.set(true));
+    panel(show, &AGAIN_EXITS, true, tally())
 }
 
 #[component]
@@ -82,12 +68,11 @@ pub fn Tally() -> impl IntoElement {
 pub fn Parented() -> impl IntoElement {
     let parent = signal(true);
     let show = signal(true);
-    view()
-        .child(button("hide", "Hide", move || show.set(false)))
-        .child(button("drop", "Drop", move || parent.set(false)))
-        .child(when(parent, move || {
-            panel(show, &DISPOSED_EXITS, true, text("card"))
-        }))
+    set_timeout(HIDE_AT, move || show.set(false));
+    set_timeout(DROP_AT, move || parent.set(false));
+    when(parent, move || {
+        panel(show, &DISPOSED_EXITS, true, text("card"))
+    })
 }
 
 fn engine(root: Root) -> Result<Headless, String> {
@@ -121,8 +106,7 @@ fn shows_the_child_at_once_on_the_first_render() -> Result<(), String> {
 fn the_exit_waits_for_the_transition_then_unmounts() -> Result<(), String> {
     let mut app = engine(Root::of::<Waiting>())?;
     app.wait_for("text:card")?;
-    app.press("id:hide")?;
-    app.run_for(Duration::from_millis(100))?;
+    app.run_for(HIDE_AT + Duration::from_millis(100))?;
     if !shown(&app, "text:card") {
         return Err("the card left before its 300 ms transition ended".to_owned());
     }
@@ -139,10 +123,7 @@ fn the_exit_waits_for_the_transition_then_unmounts() -> Result<(), String> {
 fn showing_again_during_the_exit_keeps_the_children_and_reports_nothing() -> Result<(), String> {
     let mut app = engine(Root::of::<Again>())?;
     app.wait_for("text:card")?;
-    app.press("id:hide")?;
-    app.run_for(Duration::from_millis(100))?;
-    app.press("id:show")?;
-    app.run_for(Duration::from_secs(1))?;
+    app.run_for(Duration::from_millis(1500))?;
     if !shown(&app, "text:card") {
         return Err("the card is gone after showing again".to_owned());
     }
@@ -154,8 +135,10 @@ fn showing_again_during_the_exit_keeps_the_children_and_reports_nothing() -> Res
 fn an_exit_without_a_transition_ends_at_once() -> Result<(), String> {
     let mut app = engine(Root::of::<Instant>())?;
     app.wait_for("text:card")?;
-    app.press("id:hide")?;
-    app.wait_for_gone("text:card", WAIT)?;
+    app.run_for(HIDE_AT + Duration::from_millis(100))?;
+    if shown(&app, "text:card") {
+        return Err("a child without a transition is still shown after its exit".to_owned());
+    }
     count(&INSTANT_EXITS, 1, "exit reports")
 }
 
@@ -163,13 +146,11 @@ fn an_exit_without_a_transition_ends_at_once() -> Result<(), String> {
 fn a_parent_disposed_during_the_exit_reports_nothing() -> Result<(), String> {
     let mut app = engine(Root::of::<Parented>())?;
     app.wait_for("text:card")?;
-    app.press("id:hide")?;
-    app.run_for(Duration::from_millis(100))?;
-    app.press("id:drop")?;
-    app.run_for(Duration::from_secs(3))?;
+    app.run_for(DROP_AT + Duration::from_millis(100))?;
     if shown(&app, "text:card") {
         return Err("the child is still shown after its parent was disposed".to_owned());
     }
+    app.run_for(Duration::from_secs(3))?;
     count(
         &DISPOSED_EXITS,
         0,
