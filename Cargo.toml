@@ -19,8 +19,8 @@ exclude = ["examples"]
 resolver = "3"
 
 [dependencies]
-nsh-core = "0.10.0"
+nsh-core = "0.10.1"
 
 [dev-dependencies]
-nsh-engine = { version = "0.10.0", default-features = false }
-nsh-testing = { version = "0.10.0", default-features = false }
+nsh-engine = { version = "0.10.1", default-features = false }
+nsh-testing = { version = "0.10.1", default-features = false }

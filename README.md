@@ -63,7 +63,7 @@ presence()
 - A child with no transition exits at once.
 - Nearby items move only after the exit has ended.
 
-On NSH 0.10.0 only `transition*` styles are waited for. Waiting for keyframe animations comes with the NSH release that contains longbridge/nsh#5556.
+On NSH 0.10.1 only `transition*` styles are waited for. Waiting for keyframe animations comes with the NSH release that contains longbridge/nsh#5556.
 
 For list rows, `LayoutAnimation` serves better than an exit that holds a row in place.
 
