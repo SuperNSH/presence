@@ -1,5 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.0] - 2026-12-18
 
-Initial version: keeps a child mounted until its exit animation has ended, from Rust and TSX.
+- Require NSH 0.10.0.
+- Initial version: keeps a child mounted until its exit animation has ended, from Rust and TSX.
