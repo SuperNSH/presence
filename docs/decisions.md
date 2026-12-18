@@ -10,7 +10,7 @@ Each entry says what was chosen and why.
 4. **Showing again during an exit goes back to the open state.** The children are not remounted, so their state survives.
 5. **No starting phase on the first render unless `appear`.** A panel that is open when the screen appears should not animate in.
 6. **Reduced motion removes the child at once** and still calls `onExitComplete`.
-7. **NSH 0.9.0 only.** The crate pins `nsh-core = "0.9.0"`, the newest release on crates.io when this was written. Keyframe animations wait for a release that exposes their end.
+7. **NSH 0.10.0 only.** The crate pins `nsh-core = "0.10.0"`, the newest release on crates.io when this was written. Keyframe animations wait for a release that exposes their end. The pin moved from 0.9.0 to 0.10.0 on 2026-12-18.
 8. **No crates.io release until a numbered changelog entry exists.** The Changelog Release workflow publishes only for a `## [x.y.z]` heading.
 
 ## Open
