@@ -9,5 +9,5 @@ Apps that show and hide a panel, a card, a sheet or a notice, and want the exit 
 ## What it is not
 
 - Not a list animation. Rows that move are better served by `LayoutAnimation`.
-- Not a keyframe animation library. On NSH 0.10.1 it waits for `transition*` styles only.
+- Not a keyframe animation library. On NSH 0.11.0 it waits for `transition*` styles only.
 - Not a styled component. It has no look of its own.
