@@ -241,6 +241,12 @@ jobs:
           max-size: 2GiB
           save-cache: ${{ github.ref == 'refs/heads/master' }}
           pr-comment: false
+      # why: the Windows runner has animation effects off, which NSH takes as reduced motion and draws no transition.
+      - name: Turn animation effects on
+        shell: pwsh
+        run: |
+          Add-Type -Namespace Win32 -Name User -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);'
+          if (-not [Win32.User]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 2)) { throw 'could not turn animation effects on' }
       - name: The TSX tests on windows
         working-directory: examples/tsx-app
         run: nsh test --target windows tests/app.test.tsx
@@ -275,6 +281,13 @@ jobs:
           max-size: 2GiB
           save-cache: ${{ github.ref == 'refs/heads/master' }}
           pr-comment: false
+      # why: the macOS runner has Reduce Motion on, which NSH follows and draws no transition.
+      - name: Turn Reduce Motion off
+        run: |
+          defaults write com.apple.universalaccess reduceMotion -bool false
+          swift -e 'import AppKit; print("reduce motion:", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)'
+      - name: Install ffmpeg
+        run: brew install ffmpeg
       - name: The TSX tests on macos
         working-directory: examples/tsx-app
         run: nsh test --target macos tests/app.test.tsx
@@ -316,6 +329,8 @@ jobs:
           max-size: 2GiB
           save-cache: ${{ github.ref == 'refs/heads/master' }}
           pr-comment: false
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Let the emulator use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -384,7 +399,11 @@ jobs:
       - name: Drawn frames on the web
         if: ${{ !cancelled() }}
         working-directory: examples/screen-app
-        run: nsh test --target web tests/film.test.tsx
+        run: |
+          nsh package --target web --out "$RUNNER_TEMP/site"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install playwright==1.66.1
+          "$RUNNER_TEMP/venv/bin/python" film.py web "$(dirname "$(find "$RUNNER_TEMP/site" -name index.html | head -n 1)")"
 
   demo:
     name: demo (${{ matrix.name }})

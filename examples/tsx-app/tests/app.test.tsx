@@ -4,18 +4,18 @@ function hold(app: App) {
   try {
     app.clock!.pause();
   } catch (error) {
-    if ((error as { code?: string }).code !== "ERR_NSH_TEST_UNSUPPORTED") throw error;
+    if (!String(error).includes("`clock.pause` is unsupported here")) throw error;
   }
 }
 
 test("the child shows at once on the first render", async () => {
-  const app = await open("../App.tsx", { clock: {} });
+  const app = await open("../App.tsx", { clock: {}, reducedMotion: false });
   await app.waitFor("id:card");
   expect(app.count("id:card")).toBe(1);
 });
 
 test("the exit waits for the transition, unmounts and reports once", async () => {
-  const app = await open("../App.tsx", { clock: {} });
+  const app = await open("../App.tsx", { clock: {}, reducedMotion: false });
   await app.waitFor("id:card");
   hold(app);
   await app.press("id:toggle");
@@ -30,7 +30,7 @@ test("the exit waits for the transition, unmounts and reports once", async () =>
 });
 
 test("the exit waits for a keyframe animation, unmounts and reports once", async () => {
-  const app = await open("../App.tsx", { clock: {} });
+  const app = await open("../App.tsx", { clock: {}, reducedMotion: false });
   await app.waitFor("id:keyed");
   hold(app);
   await app.press("id:keyed-toggle");
@@ -45,14 +45,14 @@ test("the exit waits for a keyframe animation, unmounts and reports once", async
 });
 
 test("an exit with an endless animation ends at once", async () => {
-  const app = await open("../App.tsx", { clock: {} });
+  const app = await open("../App.tsx", { clock: {}, reducedMotion: false });
   await app.waitFor("id:endless");
   await app.press("id:endless-toggle");
   await app.waitFor("id:endless", { state: "gone", timeout: 500 });
 });
 
 test("showing again during the exit keeps the child and reports nothing", async () => {
-  const app = await open("../App.tsx", { clock: {} });
+  const app = await open("../App.tsx", { clock: {}, reducedMotion: false });
   await app.waitFor("id:card");
   hold(app);
   await app.press("id:toggle");
@@ -64,14 +64,14 @@ test("showing again during the exit keeps the child and reports nothing", async 
 });
 
 test("an exit without an ending style ends at once", async () => {
-  const app = await open("../App.tsx", { clock: {} });
+  const app = await open("../App.tsx", { clock: {}, reducedMotion: false });
   await app.waitFor("id:plain");
   await app.press("id:plain-toggle");
   await app.waitFor("id:plain", { state: "gone", timeout: 500 });
 });
 
 test("a parent unmounted during the exit reports nothing", async () => {
-  const app = await open("../App.tsx", { clock: {} });
+  const app = await open("../App.tsx", { clock: {}, reducedMotion: false });
   await app.waitFor("id:held");
   hold(app);
   await app.press("id:held-hide");

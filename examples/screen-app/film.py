@@ -1,44 +1,100 @@
+import functools
+import http.server
+import signal
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import zlib
 from pathlib import Path
 
-STEP = 8
+STEP = 4
+WIDTH, HEIGHT = 360, 780
 ENOUGH = 150
+COLORS = ["red", "half red", "magenta", "half magenta", "blue", "half blue"]
 
 
-def android():
-    data = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, check=True, timeout=30).stdout
-    width, height = struct.unpack_from("<II", data)
-    start = len(data) - width * height * 4
-    if start not in (12, 16):
-        raise ValueError(f"unexpected screencap header of {start} bytes")
-    for y in range(0, height, STEP):
-        for x in range(0, width, STEP):
-            at = start + (y * width + x) * 4
-            yield data[at], data[at + 1], data[at + 2]
+def android(command, video):
+    subprocess.run(command)
+    subprocess.run(["adb", "shell", "input", "keyevent", "KEYCODE_HOME"], check=True, timeout=30)
+    record = ["adb", "shell", "screenrecord", "--size", "540x960", "--bit-rate", "8000000", "/sdcard/film.mp4"]
+    recorder = subprocess.Popen(record)
+    time.sleep(3)
+    result = subprocess.run(command)
+    time.sleep(2)
+    subprocess.run(["adb", "shell", "pkill", "-2", "screenrecord"], check=True, timeout=30)
+    recorder.wait(timeout=60)
+    subprocess.run(["adb", "pull", "/sdcard/film.mp4", str(video)], check=True, timeout=60)
+    return result.returncode
 
 
-def ios():
-    with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "shot.bmp"
-        command = ["xcrun", "simctl", "io", "booted", "screenshot", "--type=bmp", str(path)]
-        subprocess.run(command, capture_output=True, check=True, timeout=30)
-        data = path.read_bytes()
-    start = struct.unpack_from("<I", data, 10)[0]
-    width, height = struct.unpack_from("<ii", data, 18)
-    depth = struct.unpack_from("<H", data, 28)[0] // 8
-    compression = struct.unpack_from("<I", data, 30)[0]
-    order = (2, 1, 0)
-    if compression == 3:
-        order = tuple((mask & -mask).bit_length() // 8 for mask in struct.unpack_from("<III", data, 54))
-    stride = (width * depth + 3) // 4 * 4
-    for y in range(0, abs(height), STEP):
-        for x in range(0, width, STEP):
-            at = start + y * stride + x * depth
-            yield data[at + order[0]], data[at + order[1]], data[at + order[2]]
+def ios(command, video):
+    record = ["xcrun", "simctl", "io", "booted", "recordVideo", "--codec=h264", "--force", str(video)]
+    recorder = subprocess.Popen(record)
+    time.sleep(5)
+    result = subprocess.run(command)
+    time.sleep(2)
+    recorder.send_signal(signal.SIGINT)
+    recorder.wait(timeout=120)
+    return result.returncode
+
+
+def decode(video):
+    command = ["ffmpeg", "-loglevel", "error", "-i", str(video)]
+    command += ["-vf", f"fps=20,scale={WIDTH}:{HEIGHT}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    length = WIDTH * HEIGHT * 3
+    with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder:
+        while len(frame := decoder.stdout.read(length)) == length:
+            yield sample(frame)
+    if decoder.returncode:
+        raise RuntimeError(f"ffmpeg could not read the recording: exit {decoder.returncode}")
+
+
+def sample(frame):
+    for y in range(0, HEIGHT, STEP):
+        for x in range(0, WIDTH, STEP):
+            at = (y * WIDTH + x) * 3
+            yield frame[at], frame[at + 1], frame[at + 2]
+
+
+def paeth(left, up, corner):
+    guess = left + up - corner
+    to_left, to_up, to_corner = abs(guess - left), abs(guess - up), abs(guess - corner)
+    if to_left <= to_up and to_left <= to_corner:
+        return left
+    return up if to_up <= to_corner else corner
+
+
+def png(data):
+    width, height, depth, color = struct.unpack_from(">IIBB", data, 16)
+    if depth != 8 or color not in (2, 6):
+        raise ValueError(f"unexpected PNG of depth {depth} and color type {color}")
+    size = 3 if color == 2 else 4
+    parts = []
+    at = 8
+    while at < len(data):
+        length = struct.unpack_from(">I", data, at)[0]
+        if data[at + 4:at + 8] == b"IDAT":
+            parts.append(data[at + 8:at + 8 + length])
+        at += length + 12
+    raw = zlib.decompress(b"".join(parts))
+    stride = width * size
+    above = bytearray(stride)
+    for y in range(height):
+        kind = raw[y * (stride + 1)]
+        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        if kind:
+            for i in range(stride):
+                left = line[i - size] if i >= size else 0
+                corner = above[i - size] if i >= size else 0
+                add = (left, above[i], (left + above[i]) // 2, paeth(left, above[i], corner))[kind - 1]
+                line[i] = (line[i] + add) & 255
+        if y % STEP == 0:
+            for x in range(0, width, STEP):
+                yield tuple(line[x * size:x * size + 3])
+        above = line
 
 
 def between(value):
@@ -46,7 +102,7 @@ def between(value):
 
 
 def classify(pixels):
-    counts = dict.fromkeys(["white", "red", "half red", "magenta", "half magenta", "blue", "half blue"], 0)
+    counts = dict.fromkeys(["white", *COLORS], 0)
     total = 0
     for r, g, b in pixels:
         total += 1
@@ -91,29 +147,55 @@ def missing(frames):
         yield "no frame of the keyframe exit was drawn"
 
 
-def main():
-    capture = {"android": android, "ios": ios}[sys.argv[1]]
-    test = subprocess.Popen(sys.argv[2:])
-    frames = []
-    failure = None
-    while test.poll() is None:
-        try:
-            counts = classify(capture())
-        except (subprocess.SubprocessError, OSError, ValueError, struct.error) as error:
-            failure = error
-            time.sleep(1)
-            continue
-        if counts:
-            frames.append(counts)
-    problems = list(missing(frames))
-    for name in ["red", "half red", "magenta", "half magenta", "blue", "half blue"]:
+def report(frames):
+    for name in COLORS:
         print(f"{name}: frames {seen(frames, name)}")
     print(f"{len(frames)} frames of the app were filmed")
+    problems = list(missing(frames))
     for problem in problems:
         print(problem)
-    if problems and failure:
-        print(f"the last capture error: {failure}")
-    sys.exit(test.returncode or bool(problems))
+    return bool(problems)
+
+
+def classified(frames):
+    return [counts for counts in map(classify, frames) if counts]
+
+
+def film(record, command):
+    with tempfile.TemporaryDirectory() as folder:
+        video = Path(folder) / "film.mp4"
+        failed = record(command, video)
+        return report(classified(decode(video))) or failed
+
+
+def web(site):
+    from playwright.sync_api import sync_playwright
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=site)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    shots = []
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome")
+        page = browser.new_page(viewport={"width": 400, "height": 500}, reduced_motion="no-preference")
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.get_by_role("button", name="fade", exact=True).wait_for()
+        for name in [None, "fade", "fade", "appear", "ping"]:
+            if name:
+                page.get_by_role("button", name=name, exact=True).click()
+            end = time.monotonic() + 2.5
+            while time.monotonic() < end:
+                shots.append(page.screenshot(clip={"x": 0, "y": 60, "width": 380, "height": 200}))
+        browser.close()
+    server.shutdown()
+    return report(classified(map(png, shots)))
+
+
+def main():
+    target = sys.argv[1]
+    if target == "web":
+        sys.exit(web(sys.argv[2]))
+    sys.exit(film({"android": android, "ios": ios}[target], sys.argv[2:]))
 
 
 main()
