@@ -1,0 +1,11 @@
+{
+  "name": "nsh-presence screen",
+  "id": "dev.supernsh.presence.screen",
+  "version": "0.1.0",
+  "build": 1,
+  "entry": "App.tsx",
+  "capabilities": {},
+  "dependencies": {
+    "nsh-presence": { "path": "../.." }
+  }
+}
