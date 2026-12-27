@@ -211,11 +211,11 @@ jobs:
           pr-comment: false
       - name: The TSX tests on linux
         working-directory: examples/tsx-app
-        run: nsh test --target linux --headless
+        run: nsh test --target linux --headless tests/app.test.tsx
       - name: Drawn frames on linux
         if: ${{ !cancelled() }}
         working-directory: examples/screen-app
-        run: nsh test --target linux --headless
+        run: nsh test --target linux --headless tests/held.test.tsx
 
   on-windows:
     name: on screen (windows)
@@ -243,11 +243,11 @@ jobs:
           pr-comment: false
       - name: The TSX tests on windows
         working-directory: examples/tsx-app
-        run: nsh test --target windows
+        run: nsh test --target windows tests/app.test.tsx
       - name: Drawn frames on windows
         if: ${{ !cancelled() }}
         working-directory: examples/screen-app
-        run: nsh test --target windows
+        run: nsh test --target windows tests/held.test.tsx
 
   # why: free Macs are scarce, so macOS and the iOS simulator share one.
   on-apple:
@@ -277,11 +277,11 @@ jobs:
           pr-comment: false
       - name: The TSX tests on macos
         working-directory: examples/tsx-app
-        run: nsh test --target macos
+        run: nsh test --target macos tests/app.test.tsx
       - name: Drawn frames on macos
         if: ${{ !cancelled() }}
         working-directory: examples/screen-app
-        run: nsh test --target macos
+        run: nsh test --target macos tests/held.test.tsx
       - name: The TSX tests on the iOS simulator
         if: ${{ !cancelled() }}
         working-directory: examples/tsx-app
@@ -289,7 +289,7 @@ jobs:
       - name: Drawn frames on the iOS simulator
         if: ${{ !cancelled() }}
         working-directory: examples/screen-app
-        run: nsh test --target ios
+        run: python3 film.py ios nsh test --target ios tests/drive.test.tsx
 
   on-android:
     name: on screen (android emulator)
@@ -332,7 +332,7 @@ jobs:
           disable-animations: false
           script: |
             cd examples/tsx-app && nsh test --target android tests/app.test.tsx
-            cd examples/screen-app && nsh test --target android
+            cd examples/screen-app && python3 film.py android nsh test --target android tests/drive.test.tsx
       - name: Android 15 emulator
         if: ${{ !cancelled() }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
@@ -345,7 +345,7 @@ jobs:
           disable-animations: false
           script: |
             cd examples/tsx-app && nsh test --target android tests/app.test.tsx
-            cd examples/screen-app && nsh test --target android
+            cd examples/screen-app && python3 film.py android nsh test --target android tests/drive.test.tsx
 
   on-web:
     name: on screen (web)
@@ -361,6 +361,8 @@ jobs:
         uses: taiki-e/install-action@3a3daafd3b7f23b8f65d9f5ba2db203fb59b79e2
         with:
           tool: wasm-bindgen@0.2.130
+      - name: Install Linux packages
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
       - name: Install NSH
         run: |
           curl -fsSL https://nsh.dev/install.sh | sh
@@ -382,7 +384,7 @@ jobs:
       - name: Drawn frames on the web
         if: ${{ !cancelled() }}
         working-directory: examples/screen-app
-        run: nsh test --target web
+        run: nsh test --target web tests/film.test.tsx
 
   demo:
     name: demo (${{ matrix.name }})
