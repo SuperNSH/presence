@@ -1,0 +1,102 @@
+{
+  "$schema": "https://supernsh.dev/schemas/site-docs.v1.json",
+  "slug": "presence",
+  "name": "nsh-presence",
+  "shortName": "Presence",
+  "tagline": "Keeps a Native Shell child on screen until its exit animation has ended, from Rust and TSX.",
+  "surface": "Rust + TSX",
+  "install": {
+    "tsx": "nsh add nsh-presence",
+    "rust": "cargo add nsh-presence"
+  },
+  "targets": [
+    "macOS",
+    "iOS",
+    "Android",
+    "Windows",
+    "Linux",
+    "Web"
+  ],
+  "features": [
+    {
+      "title": "One component, two languages",
+      "body": "Presence is written once in Rust; the TSX import re-exports that same component."
+    },
+    {
+      "title": "Waits for the transition",
+      "body": "An exit waits for the view's transition time, capped at two seconds, then unmounts and reports once."
+    },
+    {
+      "title": "Reopen keeps state",
+      "body": "Showing again during an exit cancels it without remounting the children."
+    },
+    {
+      "title": "Reduced motion",
+      "body": "With reduced motion on, there is no starting or ending phase."
+    }
+  ],
+  "examples": [
+    {
+      "label": "TSX",
+      "file": "snippets/hero.tsx",
+      "displayFile": "src/card.tsx",
+      "lang": "typescript"
+    },
+    {
+      "label": "Rust",
+      "file": "snippets/hero.rs",
+      "displayFile": "src/card.rs",
+      "lang": "rust"
+    }
+  ],
+  "groups": [
+    {
+      "label": "Getting Started",
+      "tab": "get-started",
+      "items": [
+        {
+          "slug": "overview",
+          "file": "overview.md",
+          "title": "Overview & Installation",
+          "lang": "both"
+        }
+      ]
+    },
+    {
+      "label": "Guides",
+      "tab": "guides",
+      "items": [
+        {
+          "slug": "guides/enter-and-exit",
+          "file": "guides/enter-and-exit.md",
+          "title": "Enter and exit animations",
+          "lang": "both"
+        }
+      ]
+    },
+    {
+      "label": "Examples",
+      "tab": "examples",
+      "items": [
+        {
+          "slug": "examples/basic",
+          "file": "examples/basic.md",
+          "title": "Fading card",
+          "lang": "tsx"
+        }
+      ]
+    },
+    {
+      "label": "API Reference",
+      "tab": "api",
+      "items": [
+        {
+          "slug": "api/rust-and-tsx",
+          "file": "api/rust-and-tsx.md",
+          "title": "Rust & TSX API",
+          "lang": "both"
+        }
+      ]
+    }
+  ]
+}
