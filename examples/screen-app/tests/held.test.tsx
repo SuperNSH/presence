@@ -15,6 +15,8 @@ async function expectBetween(app: App, id: string, index: number) {
 
 async function advance(app: App, milliseconds: number) {
   await app.clock!.runFor(100);
+  // why: the platform applies what a timer changed after runFor returns, and starts its transition where the held clock then stands.
+  await app.wait(300);
   await app.clock!.runFor(milliseconds - 100);
 }
 
