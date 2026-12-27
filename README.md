@@ -2,26 +2,21 @@
 
 Keeps a child of a [Native Shell](https://nsh.dev) (NSH) app on screen until its exit animation has ended, from Rust and from TSX.
 
-Not on crates.io yet. Install it from a checkout with a path dependency.
-
 ## Install
 
-In the app's `nsh.json`:
+In the app's directory:
 
-```json
-{
-  "name": "My app",
-  "id": "dev.example.app",
-  "version": "0.1.0",
-  "build": 1,
-  "entry": "App.tsx",
-  "dependencies": {
-    "nsh-presence": { "path": "path/to/presence" }
-  }
-}
+```sh
+nsh add nsh-presence
 ```
 
-In Rust, add the same path to `Cargo.toml`: `nsh-presence = { path = "path/to/presence" }`.
+In Rust:
+
+```sh
+cargo add nsh-presence
+```
+
+It needs NSH 0.11.1 or later.
 
 ## Use
 
@@ -60,10 +55,26 @@ presence()
 - `show` false applies `endingStyle`, waits for the view's transition time (two seconds at most), unmounts the children and calls `onExitComplete` once.
 - `show` true during an exit cancels it. The children keep their state, and `onExitComplete` does not fire.
 - Reduced motion has no starting or ending phase.
-- A child with no transition exits at once.
+- A finite keyframe animation in `endingStyle` (`animationName` with `animationIterationCount`) is waited for like a transition.
+- A child with no transition and no finite animation exits at once. An endless animation is not waited for.
 - Nearby items move only after the exit has ended.
 
-On NSH 0.11.1 only `transition*` styles are waited for. Waiting for keyframe animations comes with the NSH release that contains longbridge/nsh#5556.
+An exit can be a keyframe animation instead of a transition:
+
+```tsx
+<Presence show={open()} endingStyle={{ animationName: "ping", animationDuration: 300, animationIterationCount: 1 }}>
+  <Card />
+</Presence>
+```
+
+```rust
+presence()
+    .show(move || open.get())
+    .ending_style(|s| {
+        s.animation(KeyframeAnimation::new(Keyframes::Ping).duration(300.0).iterations(1))
+    })
+    .child(card());
+```
 
 For list rows, `LayoutAnimation` serves better than an exit that holds a row in place.
 

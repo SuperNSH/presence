@@ -79,7 +79,7 @@ Nothing has run on a real device. The Rust and TSX tests run in CI.
 
 ## Limits
 
-- Only `transition*` styles are waited for. Keyframe animations are not.
+- `transition*` styles and finite keyframe animations are waited for. An endless animation is not.
 - The exit wait is capped at two seconds.
 - Nearby items move only after the exit has ended.
 - For list rows, `LayoutAnimation` serves better than holding a row in place while it exits.

@@ -179,6 +179,231 @@ jobs:
       - name: Check the demo
         working-directory: examples/demo
         run: nsh check
+      - name: Check the screen app
+        working-directory: examples/screen-app
+        run: nsh check
+
+  on-linux:
+    name: on screen (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+      - name: Install Linux packages
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES xvfb
+      - name: Install NSH
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # why: kache saves even when a job fails, and GitHub never replaces a saved cache, so it starts after installs.
+      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029
+        with:
+          version: v2.5.1
+          cache-dir: ${{ runner.temp }}/kache
+          manifest-key: screen-linux
+          cache-key-prefix: kache-screen-linux
+          max-size: 2GiB
+          save-cache: ${{ github.ref == 'refs/heads/master' }}
+          pr-comment: false
+      - name: The TSX tests on linux
+        working-directory: examples/tsx-app
+        run: nsh test --target linux --headless tests/app.test.tsx
+      - name: Drawn frames on linux
+        if: ${{ !cancelled() }}
+        working-directory: examples/screen-app
+        run: nsh test --target linux --headless tests/held.test.tsx
+
+  on-windows:
+    name: on screen (windows)
+    runs-on: windows-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+      - name: Install NSH
+        shell: pwsh
+        run: |
+          irm https://nsh.dev/install.ps1 | iex
+          "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      # why: kache saves even when a job fails, and GitHub never replaces a saved cache, so it starts after installs.
+      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029
+        with:
+          version: v2.5.1
+          cache-dir: ${{ runner.temp }}/kache
+          manifest-key: screen-windows
+          cache-key-prefix: kache-screen-windows
+          max-size: 2GiB
+          save-cache: ${{ github.ref == 'refs/heads/master' }}
+          pr-comment: false
+      # why: the Windows runner has animation effects off, which NSH takes as reduced motion and draws no transition.
+      - name: Turn animation effects on
+        shell: pwsh
+        run: |
+          Add-Type -Namespace Win32 -Name User -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint flags);'
+          if (-not [Win32.User]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 2)) { throw 'could not turn animation effects on' }
+      - name: The TSX tests on windows
+        working-directory: examples/tsx-app
+        run: nsh test --target windows tests/app.test.tsx
+      - name: Drawn frames on windows
+        if: ${{ !cancelled() }}
+        working-directory: examples/screen-app
+        run: nsh test --target windows tests/held.test.tsx
+
+  # why: free Macs are scarce, so macOS and the iOS simulator share one.
+  on-apple:
+    name: on screen (macos, ios simulator)
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+          targets: aarch64-apple-ios-sim
+      - name: Install NSH
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # why: kache saves even when a job fails, and GitHub never replaces a saved cache, so it starts after installs.
+      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029
+        with:
+          version: v2.5.1
+          cache-dir: ${{ runner.temp }}/kache
+          manifest-key: screen-apple
+          cache-key-prefix: kache-screen-apple
+          max-size: 2GiB
+          save-cache: ${{ github.ref == 'refs/heads/master' }}
+          pr-comment: false
+      # why: the macOS runner has Reduce Motion on, which NSH follows and draws no transition.
+      - name: Turn Reduce Motion off
+        run: |
+          defaults write com.apple.universalaccess reduceMotion -bool false
+          swift -e 'import AppKit; print("reduce motion:", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)'
+      - name: Install ffmpeg
+        run: brew install ffmpeg
+      - name: The TSX tests on macos
+        working-directory: examples/tsx-app
+        run: nsh test --target macos tests/app.test.tsx
+      - name: Drawn frames on macos
+        if: ${{ !cancelled() }}
+        working-directory: examples/screen-app
+        run: nsh test --target macos tests/held.test.tsx
+      - name: The TSX tests on the iOS simulator
+        if: ${{ !cancelled() }}
+        working-directory: examples/tsx-app
+        run: nsh test --target ios tests/app.test.tsx
+      - name: Drawn frames on the iOS simulator
+        if: ${{ !cancelled() }}
+        working-directory: examples/screen-app
+        run: python3 film.py ios nsh test --target ios tests/drive.test.tsx
+
+  on-android:
+    name: on screen (android emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+          targets: x86_64-linux-android
+      - name: Install NSH
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # why: kache saves even when a job fails, and GitHub never replaces a saved cache, so it starts after installs.
+      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029
+        with:
+          version: v2.5.1
+          cache-dir: ${{ runner.temp }}/kache
+          manifest-key: screen-android
+          cache-key-prefix: kache-screen-android
+          max-size: 2GiB
+          save-cache: ${{ github.ref == 'refs/heads/master' }}
+          pr-comment: false
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android 10 emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 29
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          disable-animations: false
+          script: |
+            cd examples/tsx-app && nsh test --target android tests/app.test.tsx
+            cd examples/screen-app && python3 film.py android nsh test --target android tests/drive.test.tsx
+      - name: Android 15 emulator
+        if: ${{ !cancelled() }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          disable-animations: false
+          script: |
+            cd examples/tsx-app && nsh test --target android tests/app.test.tsx
+            cd examples/screen-app && python3 film.py android nsh test --target android tests/drive.test.tsx
+
+  on-web:
+    name: on screen (web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - name: Install the wasm-bindgen CLI that NSH's web runtime needs
+        uses: taiki-e/install-action@3a3daafd3b7f23b8f65d9f5ba2db203fb59b79e2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - name: Install Linux packages
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - name: Install NSH
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # why: kache saves even when a job fails, and GitHub never replaces a saved cache, so it starts after installs.
+      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029
+        with:
+          version: v2.5.1
+          cache-dir: ${{ runner.temp }}/kache
+          manifest-key: screen-web
+          cache-key-prefix: kache-screen-web
+          max-size: 2GiB
+          save-cache: ${{ github.ref == 'refs/heads/master' }}
+          pr-comment: false
+      - name: The TSX tests on the web
+        working-directory: examples/tsx-app
+        run: nsh test --target web tests/app.test.tsx
+      - name: Drawn frames on the web
+        if: ${{ !cancelled() }}
+        working-directory: examples/screen-app
+        run: |
+          nsh package --target web --out "$RUNNER_TEMP/site"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install playwright==1.66.1
+          "$RUNNER_TEMP/venv/bin/python" film.py web "$(dirname "$(find "$RUNNER_TEMP/site" -name index.html | head -n 1)")"
 
   demo:
     name: demo (${{ matrix.name }})
