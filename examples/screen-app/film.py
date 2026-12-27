@@ -1,5 +1,6 @@
 import functools
 import http.server
+import os
 import signal
 import struct
 import subprocess
@@ -27,11 +28,13 @@ def android(command, video):
     subprocess.run(["adb", "shell", "pkill", "-2", "screenrecord"], check=True, timeout=30)
     recorder.wait(timeout=60)
     subprocess.run(["adb", "pull", "/sdcard/film.mp4", str(video)], check=True, timeout=60)
+    subprocess.run(["adb", "shell", "rm", "/sdcard/film.mp4"], check=True, timeout=30)
     return result.returncode
 
 
 def ios(command, video):
-    record = ["xcrun", "simctl", "io", "booted", "recordVideo", "--codec=h264", "--force", str(video)]
+    device = os.environ.get("SIM_UDID", "booted")
+    record = ["xcrun", "simctl", "io", device, "recordVideo", "--codec=h264", "--force", str(video)]
     recorder = subprocess.Popen(record)
     time.sleep(5)
     result = subprocess.run(command)
