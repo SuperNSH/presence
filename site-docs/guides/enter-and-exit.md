@@ -54,7 +54,45 @@ The children leave at once, and the exit is still reported, when:
 - `endingStyle` is empty.
 - Reduced motion is on.
 
-With a non-empty `endingStyle` but no transition time, the exit also ends right away.
+With a non-empty `endingStyle` but no transition and no finite animation, the exit also ends right away.
+
+## Keyframe exits
+
+A finite keyframe animation in `endingStyle` is waited for too. NSH ships `spin`, `ping`, `pulse` and `bounce`. `ping` grows and fades out, so it reads well as an exit. An endless animation is not waited for.
+
+```tsx
+import { signal, Text } from "nsh";
+import { Presence } from "nsh-presence";
+
+const open = signal(true);
+
+export function Badge() {
+  return (
+    <Presence
+      show={open()}
+      endingStyle={{ animationName: "ping", animationDuration: 300, animationIterationCount: 1 }}
+    >
+      <Text>New</Text>
+    </Presence>
+  );
+}
+```
+
+```rust
+use nsh_core::prelude::*;
+use nsh_presence::presence;
+
+#[component]
+pub fn Badge() -> impl IntoElement {
+    let open = signal(true);
+    presence()
+        .show(move || open.get())
+        .ending_style(|s| {
+            s.animation(KeyframeAnimation::new(Keyframes::Ping).duration(300.0).iterations(1))
+        })
+        .child(text("New"))
+}
+```
 
 ## Reopening during an exit
 

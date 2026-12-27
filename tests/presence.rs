@@ -17,6 +17,8 @@ static AGAIN_MOUNTS: AtomicUsize = AtomicUsize::new(0);
 static INSTANT_EXITS: AtomicUsize = AtomicUsize::new(0);
 static DISPOSED_EXITS: AtomicUsize = AtomicUsize::new(0);
 static REDUCED_EXITS: AtomicUsize = AtomicUsize::new(0);
+static KEYFRAME_EXITS: AtomicUsize = AtomicUsize::new(0);
+static ENDLESS_EXITS: AtomicUsize = AtomicUsize::new(0);
 
 fn panel(
     show: Signal<bool>,
@@ -84,6 +86,38 @@ pub fn Reduced() -> impl IntoElement {
     panel(show, &REDUCED_EXITS, true, text("card"))
 }
 
+#[component]
+pub fn Keyframed() -> impl IntoElement {
+    let show = signal(true);
+    set_timeout(HIDE_AT, move || show.set(false));
+    presence()
+        .show(move || show.get())
+        .on_exit_complete(|| {
+            KEYFRAME_EXITS.fetch_add(1, Ordering::SeqCst);
+        })
+        .ending_style(|s| {
+            s.animation(
+                KeyframeAnimation::new(Keyframes::Ping)
+                    .duration(300.0)
+                    .iterations(1),
+            )
+        })
+        .child(text("card"))
+}
+
+#[component]
+pub fn Endless() -> impl IntoElement {
+    let show = signal(true);
+    set_timeout(HIDE_AT, move || show.set(false));
+    presence()
+        .show(move || show.get())
+        .on_exit_complete(|| {
+            ENDLESS_EXITS.fetch_add(1, Ordering::SeqCst);
+        })
+        .ending_style(|s| s.animate_spin())
+        .child(text("card"))
+}
+
 fn opener(open: Signal<bool>) -> impl IntoElement {
     view()
         .test_id("open")
@@ -146,7 +180,9 @@ fn opacity_is(app: &Headless, id: &str, expected: f32) -> Result<(), String> {
     if (actual - expected).abs() < f32::EPSILON {
         Ok(())
     } else {
-        Err(format!("opacity of {id}: expected {expected}, got {actual}"))
+        Err(format!(
+            "opacity of {id}: expected {expected}, got {actual}"
+        ))
     }
 }
 
@@ -217,6 +253,34 @@ fn the_exit_waits_for_the_transition_then_unmounts() -> Result<(), String> {
     )?;
     app.wait_for_gone("text:card", WAIT)?;
     count(&WAITING_EXITS, 1, "exit reports once unmounted")
+}
+
+#[test]
+fn the_exit_waits_for_a_keyframe_animation_then_unmounts() -> Result<(), String> {
+    let mut app = engine(Root::of::<Keyframed>())?;
+    app.wait_for("text:card")?;
+    app.run_for(HIDE_AT + Duration::from_millis(100))?;
+    if !shown(&app, "text:card") {
+        return Err("the card left before its 300 ms animation ended".to_owned());
+    }
+    count(
+        &KEYFRAME_EXITS,
+        0,
+        "exit reports before the animation ended",
+    )?;
+    app.wait_for_gone("text:card", WAIT)?;
+    count(&KEYFRAME_EXITS, 1, "exit reports once unmounted")
+}
+
+#[test]
+fn an_exit_with_an_endless_animation_ends_at_once() -> Result<(), String> {
+    let mut app = engine(Root::of::<Endless>())?;
+    app.wait_for("text:card")?;
+    app.run_for(HIDE_AT + Duration::from_millis(100))?;
+    if shown(&app, "text:card") {
+        return Err("a child with an endless animation is still shown".to_owned());
+    }
+    count(&ENDLESS_EXITS, 1, "exit reports")
 }
 
 #[test]

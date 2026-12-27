@@ -60,10 +60,26 @@ presence()
 - `show` false applies `endingStyle`, waits for the view's transition time (two seconds at most), unmounts the children and calls `onExitComplete` once.
 - `show` true during an exit cancels it. The children keep their state, and `onExitComplete` does not fire.
 - Reduced motion has no starting or ending phase.
-- A child with no transition exits at once.
+- A finite keyframe animation in `endingStyle` (`animationName` with `animationIterationCount`) is waited for like a transition.
+- A child with no transition and no finite animation exits at once. An endless animation is not waited for.
 - Nearby items move only after the exit has ended.
 
-On NSH 0.11.1 only `transition*` styles are waited for. Waiting for keyframe animations comes with the NSH release that contains longbridge/nsh#5556.
+An exit can be a keyframe animation instead of a transition:
+
+```tsx
+<Presence show={open()} endingStyle={{ animationName: "ping", animationDuration: 300, animationIterationCount: 1 }}>
+  <Card />
+</Presence>
+```
+
+```rust
+presence()
+    .show(move || open.get())
+    .ending_style(|s| {
+        s.animation(KeyframeAnimation::new(Keyframes::Ping).duration(300.0).iterations(1))
+    })
+    .child(card());
+```
 
 For list rows, `LayoutAnimation` serves better than an exit that holds a row in place.
 

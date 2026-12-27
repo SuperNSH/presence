@@ -19,6 +19,24 @@ test("the exit waits for the transition, unmounts and reports once", async () =>
   expect(app.texts()).not.toContain("exits 2");
 });
 
+test("the exit waits for a keyframe animation, unmounts and reports once", async () => {
+  const app = await open("../App.tsx", { clock: {} });
+  await app.waitFor("id:keyed");
+  await app.press("id:keyed-toggle");
+  await app.clock?.runFor(100);
+  expect(app.shows("id:keyed")).toBe(true);
+  expect(app.texts()).toContain("keyed exits 0");
+  await app.waitFor("id:keyed", { state: "gone" });
+  await app.waitFor("text:keyed exits 1");
+});
+
+test("an exit with an endless animation ends at once", async () => {
+  const app = await open("../App.tsx", { clock: {} });
+  await app.waitFor("id:endless");
+  await app.press("id:endless-toggle");
+  await app.waitFor("id:endless", { state: "gone", timeout: 500 });
+});
+
 test("showing again during the exit keeps the child and reports nothing", async () => {
   const app = await open("../App.tsx", { clock: {} });
   await app.waitFor("id:card");

@@ -13,6 +13,11 @@ const heldExits = signal(0);
 const entering = signal(false);
 const appearing = signal(false);
 const clear = { opacity: 0 };
+const keyedOpen = signal(true);
+const keyedExits = signal(0);
+const endlessOpen = signal(true);
+const pinged = { animationName: "ping", animationDuration: 600, animationIterationCount: 1 } as const;
+const spinning = { animationName: "spin" } as const;
 
 function App() {
   return (
@@ -44,6 +49,15 @@ function App() {
           <Text testID="held" class="text-foreground">held</Text>
         </Presence>
       )}
+      <Text testID="keyed-exits" class="text-foreground">{"keyed exits " + keyedExits()}</Text>
+      <Text testID="keyed-toggle" role="button" onPress={() => keyedOpen.set(false)} class="text-foreground">Hide keyed</Text>
+      <Presence show={keyedOpen()} endingStyle={pinged} onExitComplete={() => keyedExits.set(keyedExits() + 1)}>
+        <View testID="keyed"><Text class="text-foreground">keyed</Text></View>
+      </Presence>
+      <Text testID="endless-toggle" role="button" onPress={() => endlessOpen.set(false)} class="text-foreground">Hide endless</Text>
+      <Presence show={endlessOpen()} endingStyle={spinning}>
+        <View testID="endless"><Text class="text-foreground">endless</Text></View>
+      </Presence>
       <Text testID="enter" role="button" onPress={() => entering.set(true)} class="text-foreground">Enter</Text>
       <Presence show={entering()} startingStyle={clear}>
         <View testID="entering"><Text class="text-foreground">entering</Text></View>
