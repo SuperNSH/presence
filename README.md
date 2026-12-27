@@ -2,26 +2,21 @@
 
 Keeps a child of a [Native Shell](https://nsh.dev) (NSH) app on screen until its exit animation has ended, from Rust and from TSX.
 
-Not on crates.io yet. Install it from a checkout with a path dependency.
-
 ## Install
 
-In the app's `nsh.json`:
+In the app's directory:
 
-```json
-{
-  "name": "My app",
-  "id": "dev.example.app",
-  "version": "0.1.0",
-  "build": 1,
-  "entry": "App.tsx",
-  "dependencies": {
-    "nsh-presence": { "path": "path/to/presence" }
-  }
-}
+```sh
+nsh add nsh-presence
 ```
 
-In Rust, add the same path to `Cargo.toml`: `nsh-presence = { path = "path/to/presence" }`.
+In Rust:
+
+```sh
+cargo add nsh-presence
+```
+
+It needs NSH 0.11.1 or later.
 
 ## Use
 
