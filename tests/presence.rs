@@ -9,12 +9,14 @@ use nsh_testing::{Headless, WAIT};
 const HIDE_AT: Duration = Duration::from_millis(1000);
 const SHOW_AGAIN_AT: Duration = Duration::from_millis(1100);
 const DROP_AT: Duration = Duration::from_millis(1100);
+const FRAME: Duration = Duration::from_millis(16);
 
 static WAITING_EXITS: AtomicUsize = AtomicUsize::new(0);
 static AGAIN_EXITS: AtomicUsize = AtomicUsize::new(0);
 static AGAIN_MOUNTS: AtomicUsize = AtomicUsize::new(0);
 static INSTANT_EXITS: AtomicUsize = AtomicUsize::new(0);
 static DISPOSED_EXITS: AtomicUsize = AtomicUsize::new(0);
+static REDUCED_EXITS: AtomicUsize = AtomicUsize::new(0);
 
 fn panel(
     show: Signal<bool>,
@@ -75,6 +77,46 @@ pub fn Parented() -> impl IntoElement {
     })
 }
 
+#[component]
+pub fn Reduced() -> impl IntoElement {
+    let show = signal(true);
+    set_timeout(HIDE_AT, move || show.set(false));
+    panel(show, &REDUCED_EXITS, true, text("card"))
+}
+
+fn opener(open: Signal<bool>) -> impl IntoElement {
+    view()
+        .test_id("open")
+        .on_press(move || open.set(true))
+        .child(text("open"))
+}
+
+fn faded(show: impl Fn() -> bool + 'static, appear: bool, id: &'static str) -> impl IntoElement {
+    presence()
+        .show(show)
+        .appear(appear)
+        .starting_style(|s| s.opacity(0.0))
+        .child(view().test_id(id).child(text(id)))
+}
+
+#[component]
+pub fn Entering() -> impl IntoElement {
+    let open = signal(false);
+    view()
+        .child(opener(open))
+        .child(faded(move || open.get(), false, "card"))
+}
+
+#[component]
+pub fn Appearing() -> impl IntoElement {
+    let open = signal(false);
+    view().child(opener(open)).child(when(open, || {
+        view()
+            .child(faded(|| true, true, "appears"))
+            .child(faded(|| true, false, "stays"))
+    }))
+}
+
 fn engine(root: Root) -> Result<Headless, String> {
     let config = EngineConfig {
         clock: Clock::manual(SystemTime::UNIX_EPOCH),
@@ -94,6 +136,64 @@ fn count(counter: &AtomicUsize, expected: usize, what: &str) -> Result<(), Strin
 
 fn shown(app: &Headless, selector: &str) -> bool {
     app.screen().matches(selector) == Ok(true)
+}
+
+fn opacity_is(app: &Headless, id: &str, expected: f32) -> Result<(), String> {
+    let style = app.screen().view_style(&format!("id:{id}"))?;
+    let actual = style
+        .ok_or_else(|| format!("{id} is not on screen"))?
+        .effective_opacity;
+    if (actual - expected).abs() < f32::EPSILON {
+        Ok(())
+    } else {
+        Err(format!("opacity of {id}: expected {expected}, got {actual}"))
+    }
+}
+
+fn paused(root: Root) -> Result<Headless, String> {
+    let mut app = engine(root)?;
+    app.wait_for("id:open")?;
+    app.pause_clock()?;
+    Ok(app)
+}
+
+#[test]
+fn a_child_enters_from_its_starting_style_on_the_first_frame() -> Result<(), String> {
+    let mut app = paused(Root::of::<Entering>())?;
+    app.press("id:open")?;
+    opacity_is(&app, "card", 0.0)?;
+    app.run_for(FRAME)?;
+    opacity_is(&app, "card", 1.0)
+}
+
+#[test]
+fn appear_animates_the_first_render() -> Result<(), String> {
+    let mut app = paused(Root::of::<Appearing>())?;
+    app.press("id:open")?;
+    opacity_is(&app, "appears", 0.0)?;
+    opacity_is(&app, "stays", 1.0)?;
+    app.run_for(FRAME)?;
+    opacity_is(&app, "appears", 1.0)
+}
+
+#[test]
+fn reduced_motion_skips_the_entrance() -> Result<(), String> {
+    let mut app = paused(Root::of::<Entering>())?;
+    app.set_environment("reducedMotion", |e| e.reduce_motion = true)?;
+    app.press("id:open")?;
+    opacity_is(&app, "card", 1.0)
+}
+
+#[test]
+fn reduced_motion_removes_the_child_at_once() -> Result<(), String> {
+    let mut app = engine(Root::of::<Reduced>())?;
+    app.wait_for("text:card")?;
+    app.set_environment("reducedMotion", |e| e.reduce_motion = true)?;
+    app.run_for(HIDE_AT + Duration::from_millis(100))?;
+    if shown(&app, "text:card") {
+        return Err("the card is still shown with reduced motion".to_owned());
+    }
+    count(&REDUCED_EXITS, 1, "exit reports")
 }
 
 #[test]

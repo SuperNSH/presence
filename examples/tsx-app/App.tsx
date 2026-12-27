@@ -10,6 +10,9 @@ const plainOpen = signal(true);
 const heldOpen = signal(true);
 const held = signal(true);
 const heldExits = signal(0);
+const entering = signal(false);
+const appearing = signal(false);
+const clear = { opacity: 0 };
 
 function App() {
   return (
@@ -40,6 +43,21 @@ function App() {
         >
           <Text testID="held" class="text-foreground">held</Text>
         </Presence>
+      )}
+      <Text testID="enter" role="button" onPress={() => entering.set(true)} class="text-foreground">Enter</Text>
+      <Presence show={entering()} startingStyle={clear}>
+        <View testID="entering"><Text class="text-foreground">entering</Text></View>
+      </Presence>
+      <Text testID="appear" role="button" onPress={() => appearing.set(true)} class="text-foreground">Appear</Text>
+      {appearing() && (
+        <View>
+          <Presence show appear startingStyle={clear}>
+            <View testID="appears"><Text class="text-foreground">appears</Text></View>
+          </Presence>
+          <Presence show startingStyle={clear}>
+            <View testID="stays"><Text class="text-foreground">stays</Text></View>
+          </Presence>
+        </View>
       )}
     </View>
   );
