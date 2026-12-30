@@ -1,7 +1,7 @@
 [package]
 name = "nsh-presence"
 description = "Keeps a Native Shell child on screen until its exit animation has ended, from Rust and TSX."
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/SuperNSH/presence"
