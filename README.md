@@ -16,7 +16,7 @@ In Rust:
 cargo add nsh-presence
 ```
 
-It needs NSH 0.11.1 or later.
+It needs NSH 0.12.0 or later.
 
 ## Use
 
